@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍲 家庭菜谱库</title>
+<style>
+  :root{
+    --blue-900:#0d2b52; --blue-800:#123c74; --blue-700:#1e5aa8;
+    --blue-600:#2a6fc9; --blue-500:#3d84e0; --blue-400:#6ba3e8;
+    --blue-100:#dcebfb; --blue-50:#eef5fd; --bg:#f4f8fd;
+    --card:#ffffff; --text:#1c2b3a; --muted:#5a7089;
+    --accent:#ff9d3d; --green:#2f9e6e; --red:#d9534f;
+    --radius:14px; --shadow:0 2px 10px rgba(18,60,116,.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.6;}
+
+  /* ===== 顶部 ===== */
+  header{background:linear-gradient(135deg,var(--blue-800),var(--blue-600));
+    color:#fff; padding:22px 20px 14px; text-align:center;}
+  header h1{font-size:1.5rem; letter-spacing:1px;}
+  header p{font-size:.85rem; opacity:.85; margin-top:4px;}
+
+  nav{display:flex; justify-content:center; gap:6px; background:var(--blue-800);
+    padding:8px 10px; position:sticky; top:0; z-index:50; flex-wrap:wrap;}
+  nav button{background:transparent; border:none; color:#cfe2f7; font-size:.95rem;
+    padding:8px 16px; border-radius:20px; cursor:pointer; transition:.2s;}
+  nav button:hover{background:rgba(255,255,255,.12);}
+  nav button.active{background:#fff; color:var(--blue-700); font-weight:600;}
+
+  main{max-width:860px; margin:0 auto; padding:20px 16px 60px;}
+  .view{display:none;} .view.active{display:block; animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1;}}
+
+  /* ===== 通用组件 ===== */
+  .chip-row{display:flex; gap:8px; flex-wrap:wrap; margin:14px 0;}
+  .chip{padding:6px 14px; border-radius:18px; border:1.5px solid var(--blue-400);
+    background:#fff; color:var(--blue-700); font-size:.85rem; cursor:pointer; transition:.15s;}
+  .chip.active{background:var(--blue-600); color:#fff; border-color:var(--blue-600);}
+  .search{width:100%; padding:11px 16px; border:1.5px solid var(--blue-100);
+    border-radius:var(--radius); font-size:.95rem; background:#fff;}
+  .search:focus{outline:none; border-color:var(--blue-500);}
+
+  .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:16px 18px; margin-bottom:14px; cursor:pointer; transition:.15s;
+    border-left:5px solid var(--blue-500);}
+  .card:hover{transform:translateY(-2px); box-shadow:0 6px 16px rgba(18,60,116,.15);}
+  .card h3{color:var(--blue-800); font-size:1.08rem;}
+  .card .meta{font-size:.8rem; color:var(--muted); margin-top:4px; display:flex; gap:10px; flex-wrap:wrap;}
+  .badge{display:inline-block; font-size:.72rem; padding:2px 9px; border-radius:10px;
+    background:var(--blue-100); color:var(--blue-700);}
+  .badge.pending{background:#fff3e2; color:#b26a12;}
+  .badge.edited{background:#e2f5ec; color:#1d7a52;}
+  .empty{text-align:center; color:var(--muted); padding:40px 0; font-size:.9rem;}
+
+  /* ===== 菜谱详情 ===== */
+  .overlay{display:none; position:fixed; inset:0; background:rgba(13,43,82,.55); z-index:100;
+    overflow-y:auto; padding:24px 12px;}
+  .overlay.open{display:block;}
+  .detail{max-width:720px; margin:0 auto; background:#fff; border-radius:var(--radius);
+    overflow:hidden; animation:fade .25s;}
+  .detail-head{background:linear-gradient(135deg,var(--blue-700),var(--blue-500));
+    color:#fff; padding:22px 22px 16px; position:relative;}
+  .detail-head h2{font-size:1.35rem; padding-right:40px;}
+  .detail-head .meta{font-size:.83rem; opacity:.9; margin-top:6px; display:flex; gap:14px; flex-wrap:wrap;}
+  .close-btn{position:absolute; top:14px; right:14px; background:rgba(255,255,255,.22);
+    border:none; color:#fff; width:32px; height:32px; border-radius:50%; font-size:1rem; cursor:pointer;}
+  .detail-body{padding:20px 22px 28px;}
+  .section-title{color:var(--blue-700); font-size:1rem; font-weight:700; margin:20px 0 8px;
+    padding-left:10px; border-left:4px solid var(--blue-500);}
+  .summary-box{background:var(--blue-50); border-radius:10px; padding:12px 15px;
+    font-size:.92rem; white-space:pre-wrap;}
+  table.ing{width:100%; border-collapse:collapse; font-size:.9rem;}
+  table.ing th{background:var(--blue-100); color:var(--blue-800); text-align:left;
+    padding:7px 10px; font-size:.83rem;}
+  table.ing td{padding:7px 10px; border-bottom:1px solid var(--blue-50); vertical-align:top;}
+  .opt-tag{font-size:.7rem; color:var(--accent); border:1px solid var(--accent);
+    border-radius:8px; padding:0 6px; margin-left:4px;}
+  ol.steps{padding-left:0; list-style:none; counter-reset:step;}
+  ol.steps li{position:relative; padding:10px 12px 10px 46px; margin-bottom:8px;
+    background:var(--blue-50); border-radius:10px; font-size:.92rem; counter-increment:step;}
+  ol.steps li::before{content:counter(step); position:absolute; left:12px; top:12px;
+    width:24px; height:24px; border-radius:50%; background:var(--blue-600); color:#fff;
+    font-size:.8rem; display:flex; align-items:center; justify-content:center; font-weight:700;}
+  ul.tips{padding-left:0; list-style:none;}
+  ul.tips li{padding:6px 12px 6px 28px; position:relative; font-size:.9rem; color:var(--muted);}
+  ul.tips li::before{content:"💡"; position:absolute; left:2px;}
+  .src-link{display:inline-block; margin-top:6px; color:var(--blue-600); font-size:.88rem; word-break:break-all;}
+  .detail-actions{margin-top:24px; display:flex; gap:10px; flex-wrap:wrap;}
+  .detail-actions button{padding:8px 18px; border-radius:12px; font-size:.86rem; cursor:pointer; border:1.5px solid;}
+  .edit-btn{background:var(--blue-600); border-color:var(--blue-600); color:#fff;}
+  .restore-btn{background:#fff; border-color:var(--accent); color:#b26a12;}
+  .del-btn{background:#fff; border-color:var(--red); color:var(--red);}
+
+  /* ===== 抽签 ===== */
+  .lottery-panel{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:22px; text-align:center;}
+  .mode-switch{display:flex; justify-content:center; gap:10px; margin-bottom:18px;}
+  .mode-switch button{padding:9px 20px; border-radius:22px; border:1.5px solid var(--blue-500);
+    background:#fff; color:var(--blue-700); cursor:pointer; font-size:.92rem;}
+  .mode-switch button.active{background:var(--blue-600); color:#fff;}
+  .draw-btn{margin-top:18px; background:linear-gradient(135deg,var(--blue-600),var(--blue-400));
+    color:#fff; border:none; padding:14px 44px; font-size:1.1rem; border-radius:30px;
+    cursor:pointer; font-weight:700; letter-spacing:2px; box-shadow:0 4px 14px rgba(42,111,201,.4);}
+  .draw-btn:active{transform:scale(.96);}
+  .slot{margin-top:22px; min-height:70px; display:flex; flex-direction:column; gap:10px; align-items:center;}
+  .slot-item{background:var(--blue-50); border:2px dashed var(--blue-400); border-radius:12px;
+    padding:12px 26px; font-size:1.15rem; font-weight:700; color:var(--blue-800);
+    min-width:220px; cursor:pointer;}
+  .slot-item.rolling{color:var(--blue-400);}
+  .slot-item small{display:block; font-size:.72rem; font-weight:400; color:var(--muted);}
+  .combo-row{display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:6px;}
+  .combo-row label{font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:4px;
+    background:var(--blue-50); border-radius:10px; padding:5px 10px;}
+  .combo-row input{width:42px; padding:3px; border:1px solid var(--blue-400); border-radius:6px; text-align:center;}
+
+  /* ===== 表单 ===== */
+  .panel{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:18px 20px; margin-bottom:16px;}
+  .panel h3{color:var(--blue-800); font-size:1rem; margin-bottom:8px;}
+  .panel p.desc{font-size:.82rem; color:var(--muted); margin-bottom:10px;}
+  form .field{margin-bottom:14px;}
+  form label{display:block; font-size:.86rem; font-weight:600; color:var(--blue-800); margin-bottom:5px;}
+  form label small{font-weight:400; color:var(--muted);}
+  input, select, textarea{width:100%; padding:10px 12px; font-size:.92rem;
+    border:1.5px solid var(--blue-100); border-radius:10px; background:#fff; font-family:inherit;}
+  input:focus, textarea:focus, select:focus{outline:none; border-color:var(--blue-500);}
+  textarea{min-height:80px; resize:vertical;}
+  .submit-btn{background:var(--blue-600); color:#fff; border:none; padding:12px 34px;
+    border-radius:24px; font-size:1rem; cursor:pointer; font-weight:600;}
+  .ghost-btn{background:#fff; color:var(--blue-700); border:1.5px solid var(--blue-500);
+    padding:8px 18px; border-radius:20px; font-size:.86rem; cursor:pointer;}
+  .hint-box{background:var(--blue-50); border-radius:10px; padding:10px 14px;
+    font-size:.8rem; color:var(--muted); margin-bottom:16px;}
+
+  /* 动态行 */
+  .ing-head, .ing-row{display:grid; grid-template-columns:1.2fr 1.6fr 1.1fr 1.4fr 34px; gap:6px; margin-bottom:6px; align-items:center;}
+  .ing-head{font-size:.75rem; color:var(--muted); font-weight:600; padding:0 2px;}
+  .ing-row input{padding:8px 9px; font-size:.86rem;}
+  .row-del{width:30px; height:30px; border:none; background:var(--blue-50); color:var(--red);
+    border-radius:8px; cursor:pointer; font-size:.95rem; line-height:1;}
+  .step-row{display:grid; grid-template-columns:26px 1fr 30px 34px; gap:6px; margin-bottom:6px; align-items:start;}
+  .step-num{width:24px; height:24px; margin-top:8px; border-radius:50%; background:var(--blue-600); color:#fff;
+    font-size:.78rem; display:flex; align-items:center; justify-content:center; font-weight:700;}
+  .step-row textarea{min-height:44px; padding:8px 10px; font-size:.88rem;}
+  .row-up{width:30px; height:30px; margin-top:5px; border:none; background:var(--blue-50); color:var(--blue-600);
+    border-radius:8px; cursor:pointer; font-size:.9rem;}
+  .step-row .row-del{margin-top:5px;}
+  .add-row-btn{margin:4px 0 14px; background:none; border:1.5px dashed var(--blue-400);
+    color:var(--blue-600); padding:7px 16px; border-radius:12px; cursor:pointer; font-size:.84rem; width:100%;}
+  #editBanner{display:none; background:#fff8ec; border:1.5px solid var(--accent); color:#8a5a10;
+    border-radius:10px; padding:10px 14px; font-size:.85rem; margin-bottom:14px;}
+  @media (max-width:560px){
+    .ing-head{display:none;}
+    .ing-row{grid-template-columns:1fr 1fr; grid-auto-rows:auto;}
+    .ing-row .row-del{grid-column:2; justify-self:end;}
+  }
+
+  /* ===== 数据 ===== */
+  .data-btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+  .data-btns button{padding:10px 20px; border-radius:12px; border:1.5px solid var(--blue-500);
+    background:#fff; color:var(--blue-700); cursor:pointer; font-size:.9rem;}
+  .toast{position:fixed; bottom:26px; left:50%; transform:translateX(-50%);
+    background:var(--blue-800); color:#fff; padding:10px 24px; border-radius:22px;
+    font-size:.88rem; opacity:0; transition:.3s; pointer-events:none; z-index:200;}
+  .toast.show{opacity:1;}
+  @media (max-width:520px){ nav button{padding:7px 11px; font-size:.85rem;} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍲 家庭菜谱库</h1>
+  <p>收集 · 整理 · 抽签 · 开饭</p>
+</header>
+
+<nav>
+  <button class="active" data-view="library" onclick="switchView('library')">📖 菜谱库</button>
+  <button data-view="lottery" onclick="switchView('lottery')">🎰 今天吃什么</button>
+  <button data-view="add" onclick="switchView('add')">➕ 收录菜谱</button>
+  <button data-view="data" onclick="switchView('data')">💾 数据</button>
+</nav>
+
+<main>
+  <!-- ========== 菜谱库 ========== -->
+  <section id="view-library" class="view active">
+    <input class="search" id="searchBox" placeholder="🔍 搜索菜名、食材、标签…" oninput="renderLibrary()">
+    <div class="chip-row" id="catChips"></div>
+    <div id="recipeList"></div>
+  </section>
+
+  <!-- ========== 抽签 ========== -->
+  <section id="view-lottery" class="view">
+    <div class="lottery-panel">
+      <div class="mode-switch">
+        <button id="modeSingle" class="active" onclick="setMode('single')">🎯 单菜抽签</button>
+        <button id="modeMeal" onclick="setMode('meal')">🍱 整桌抽签</button>
+      </div>
+
+      <div id="singlePanel">
+        <p style="font-size:.9rem;color:var(--muted)">先选分类（可选），再抽一道菜</p>
+        <div class="chip-row" id="lotteryCats" style="justify-content:center"></div>
+      </div>
+
+      <div id="mealPanel" style="display:none">
+        <p style="font-size:.9rem;color:var(--muted)">设定每类抽几道，一次抽出一桌菜</p>
+        <div class="combo-row" id="comboRow"></div>
+      </div>
+
+      <button class="draw-btn" onclick="draw()">开 抽 !</button>
+      <div class="slot" id="slotArea"></div>
+    </div>
+  </section>
+
+  <!-- ========== 收录 ========== -->
+  <section id="view-add" class="view">
+    <div class="hint-box">
+      📌 <b>四种收录方式：</b><br>
+      ① <b>发给 Claude</b>（推荐）：把菜谱文字 / 截图 / 链接丢给 Claude，它识别整理后更新进这个文件，全家共享；<br>
+      ② <b>⚡ 粘贴智能解析</b>：把一大段菜谱原文粘贴到下面，自动拆成模板，再核对微调；<br>
+      ③ <b>🔗 链接存档</b>：只有一个外部链接？先存档占位，之后交给 Claude 补全；<br>
+      ④ <b>✍️ 手动填表</b>：直接在表单里填写。
+    </div>
+
+    <!-- ⚡ 智能解析 -->
+    <div class="panel">
+      <h3>⚡ 粘贴智能解析</h3>
+      <p class="desc">把整段菜谱原文（含食材、用量、步骤）粘贴进来，自动识别并填入下方模板。识别难免有误差，解析后请核对调整；复杂内容交给 Claude 整理效果最好。</p>
+      <textarea id="rawText" placeholder="粘贴菜谱原文，例如：&#10;番茄炒蛋&#10;食材：&#10;鸡蛋 3个&#10;番茄 2个&#10;做法：&#10;1. 鸡蛋打散…&#10;2. 热油下蛋…"></textarea>
+      <div style="margin-top:10px"><button class="ghost-btn" onclick="smartParse()">🪄 解析并填入模板</button></div>
+    </div>
+
+    <!-- 🔗 链接存档 -->
+    <div class="panel">
+      <h3>🔗 外部链接存档 + 🤖 自动抓取</h3>
+      <p class="desc">链接会先立即<b>存档</b>为「待补充」菜谱（记录链接和日期）。如果你在「💾 数据」页配置了 OpenAI API Key，可以点「自动抓取」：由 AI 访问链接、提取菜谱并自动填入菜谱库。注意：小红书等平台屏蔽机器访问，抓不到时条目保持待补充，把截图或原文发给 Claude 整理即可。</p>
+      <div style="display:grid; grid-template-columns:1fr; gap:8px">
+        <input id="lk-url" placeholder="链接 http://…">
+        <input id="lk-name" placeholder="菜名（可选，不填就用链接占位）">
+        <select id="lk-cat"></select>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap">
+        <button class="ghost-btn" onclick="archiveLink()">📥 仅存档</button>
+        <button class="ghost-btn" id="autoFetchBtn" onclick="archiveAndFetch()">🤖 存档并自动抓取</button>
+      </div>
+      <div id="fetchStatus" style="display:none; margin-top:10px; font-size:.84rem; color:var(--blue-600)"></div>
+    </div>
+
+    <!-- ✍️ 表单（新增 / 编辑共用） -->
+    <div class="panel">
+      <h3 id="formTitle">✍️ 菜谱模板</h3>
+      <div id="editBanner"></div>
+      <form id="addForm" onsubmit="return saveRecipe(event)">
+        <div class="field"><label>菜名 *</label><input id="f-name" required placeholder="例：韩式牛肋排炖锅"></div>
+        <div class="field"><label>分类 *</label><select id="f-cat"></select></div>
+        <div class="field"><label>标签 <small>（用逗号分隔）</small></label><input id="f-tags" placeholder="例：韩餐, 炖菜, 家宴"></div>
+        <div class="field"><label>份量 / 用时 <small>（可选）</small></label><input id="f-serves" placeholder="例：2–3 人份 · 约 2 小时"></div>
+        <div class="field"><label>来源链接 <small>（可选）</small></label><input id="f-src" placeholder="http://…"></div>
+        <div class="field"><label>核心思路 <small>（可选，一句话讲透这道菜）</small></label><textarea id="f-summary" placeholder="例：酱油咸鲜 + 洋葱甜 + 蒜姜香 + 蜂蜜圆润"></textarea></div>
+
+        <div class="field">
+          <label>食材 <small>（每行一条；分组可留空；备注含"可选"会自动打标）</small></label>
+          <div class="ing-head"><span>分组</span><span>名称</span><span>用量</span><span>备注</span><span></span></div>
+          <div id="ingRows"></div>
+          <button type="button" class="add-row-btn" onclick="addIngRow()">＋ 添加食材</button>
+        </div>
+
+        <div class="field">
+          <label>步骤 <small>（自动编号；↑ 上移，✕ 删除）</small></label>
+          <div id="stepRows"></div>
+          <button type="button" class="add-row-btn" onclick="addStepRow()">＋ 添加步骤</button>
+        </div>
+
+        <div class="field"><label>小贴士 <small>（每行一条，可选）</small></label><textarea id="f-tips"></textarea></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+          <button class="submit-btn" type="submit" id="saveBtn">保存菜谱</button>
+          <button class="ghost-btn" type="button" id="cancelEditBtn" style="display:none" onclick="resetForm()">取消编辑</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ========== 数据 ========== -->
+  <section id="view-data" class="view">
+    <div class="card" style="cursor:default">
+      <h3>⚙️ 自动抓取设置（OpenAI API）</h3>
+      <p style="font-size:.88rem;color:var(--muted);margin-top:8px">
+        填入你的 OpenAI API Key 后，「收录菜谱」页的 🤖 自动抓取才可用：AI 会联网访问链接、提取菜谱、自动结构化入库。<br>
+        Key 只保存在<b>本机浏览器</b>（localStorage）里，不会写进这个 HTML 文件，把文件分享给家人是安全的；但请不要在公共电脑上保存 Key。API 调用会产生少量费用（每条菜谱约 $0.01 级别，取决于模型）。
+      </p>
+      <div style="display:grid; gap:8px; margin-top:12px">
+        <input id="cfg-key" type="password" placeholder="sk-…  你的 OpenAI API Key" autocomplete="off">
+        <input id="cfg-model" placeholder="模型（默认 gpt-5-mini，可改成你有权限的其他模型）">
+      </div>
+      <div class="data-btns">
+        <button onclick="saveSettings()">💾 保存设置</button>
+        <button onclick="testApi()">🧪 测试连接</button>
+        <button onclick="clearKey()">🗑 清除 Key</button>
+      </div>
+      <div id="apiStatus" style="margin-top:10px; font-size:.84rem; color:var(--muted)"></div>
+    </div>
+    <div class="card" style="cursor:default">
+      <h3>数据说明</h3>
+      <p style="font-size:.88rem;color:var(--muted);margin-top:8px">
+        内置菜谱写在文件里，全家打开都能看到。你新增的菜谱和对内置菜谱的修改保存在<b>本机浏览器</b>中，换设备看不到。<br><br>
+        想全家共享：点「导出 JSON」把文件发给 Claude，让它合并进这个 HTML 再分发；或把导出文件在其他设备上「导入」。
+      </p>
+      <div class="data-btns">
+        <button onclick="exportData()">⬇️ 导出 JSON</button>
+        <button onclick="document.getElementById('importFile').click()">⬆️ 导入 JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+    <div class="card" style="cursor:default">
+      <h3>🔗 待补充清单 <span class="badge pending" id="pendingCount"></span></h3>
+      <p style="font-size:.88rem;color:var(--muted);margin-top:8px">
+        所有「待补充」的菜谱（含存档链接）汇总在这里。点下面按钮复制清单，粘贴给 Claude，它会去抓取 / 识别内容，整理成完整菜谱后合并回这个文件。
+      </p>
+      <div id="pendingList" style="margin-top:10px"></div>
+      <div class="data-btns">
+        <button onclick="copyPending()">📋 复制待补充清单（发给 Claude）</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeDetail()">
+  <div class="detail" id="detailCard"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =============== 数据 =============== */
+const CATEGORIES = ["肉类","素菜","汤羹","主食","海鲜","甜点","其他"];
+
+/* 内置菜谱（由 Claude 整理维护） */
+const BUILTIN_RECIPES = [
+{
+  id:"builtin-1",
+  name:"韩式牛肋排炖锅（Galbi-jjim）",
+  category:"肉类",
+  tags:["韩餐","炖菜","家宴","Sun Nong Dan","Daeho"],
+  serves:"2–3 人份 · 炖 1.5–2 小时（高压锅 25 分钟）",
+  source:{type:"text", note:"网络文字整理"},
+  summary:"底层公式：牛排骨 + 打碎的（洋葱+酱油+蒜+姜+蜂蜜/糖）\n酱油负责咸鲜 · 洋葱负责甜 · 蒜姜负责韩餐底味 · 蜂蜜/糖负责圆润 · 苹果/梨的酵素让肉更嫩\n芝士和年糕负责餐厅感（SND / Daeho 风格）",
+  ingredients:[
+    {group:"核心", items:[
+      {name:"牛排骨 (short rib)", amount:"2.5–3 lb", note:""},
+      {name:"洋葱", amount:"1–2 个", note:""},
+      {name:"酱油", amount:"1/2 cup", note:""},
+      {name:"蒜", amount:"8–10 瓣", note:""},
+      {name:"姜", amount:"拇指大小一块", note:""},
+      {name:"蜂蜜", amount:"2 tbsp", note:""},
+      {name:"糖", amount:"1 tbsp", note:"可选；蜂蜜够甜可不加"},
+      {name:"黑胡椒", amount:"1 tsp", note:""},
+      {name:"水或高汤", amount:"没过牛排骨", note:""}
+    ]},
+    {group:"推荐加入（与酱料一起打碎）", items:[
+      {name:"苹果或梨", amount:"1 个", note:"可选但推荐，酵素嫩肉"},
+      {name:"韩国辣椒粉 Gochugaru", amount:"1–2 tbsp", note:"可选，辣版"},
+      {name:"韩式辣酱 Gochujang", amount:"1 tbsp", note:"可选，辣版"}
+    ]},
+    {group:"最后可加", items:[
+      {name:"香油", amount:"1 tbsp", note:"出锅前放"},
+      {name:"土豆 / 白萝卜 / 胡萝卜", amount:"适量", note:"可选"},
+      {name:"年糕", amount:"适量", note:"可选，餐厅感"},
+      {name:"马苏里拉芝士", amount:"适量", note:"可选，餐厅感"},
+      {name:"葱花、芝麻", amount:"适量", note:"点缀"}
+    ]}
+  ],
+  steps:[
+    "牛排骨泡冷水 1–5 小时去血水（非必要）。冷水下锅焯水，捞出洗净浮沫。",
+    "洋葱、蒜、姜、苹果/梨、酱油、蜂蜜、黑胡椒放 blender 打成酱。没有 blender 就全部切碎。",
+    "牛排骨放回锅里，倒入酱汁，加水或高汤至差不多没过肉。",
+    "大火煮开转小火，盖盖炖 1.5–2 小时（高压锅 25 分钟）。中间翻动一下避免粘锅。",
+    "肉快软时加入土豆、萝卜、胡萝卜，再炖 20 分钟。",
+    "想做辣版加韩式辣酱；想做 Sun Nong Dan / Daeho 风格就加年糕和芝士。",
+    "出锅前淋香油，撒葱花和芝麻。"
+  ],
+  tips:[
+    "对标餐厅：LA 的 Sun Nong Dan、SF 的 Daeho、ATL 的 Jung Su Jung。",
+    "苹果/梨/奇异果/菠萝里的酵素能让肉更嫩更香。",
+    "核心只有六样：洋葱、酱油、蒜、姜、蜂蜜/糖、黑胡椒，其余看家里有什么加什么。"
+  ]
+},
+{
+  id:"builtin-2",
+  name:"烧椒牛肉豆腐煲",
+  category:"肉类",
+  tags:["川味","香辣","砂锅","待补充"],
+  serves:"",
+  pending:true,
+  archivedAt:"2026-07-10",
+  source:{type:"link", url:"http://xhslink.com/o/5eaqxzK3qaK", note:"小红书（需在小红书 App 内打开）"},
+  summary:"香香辣辣的烧椒牛肉豆腐煲。详细做法暂未收录 —— 打开来源链接查看原文，或把帖子截图发给 Claude 帮你整理进来。",
+  ingredients:[],
+  steps:[],
+  tips:["小红书短链接在浏览器里打不开正文，请复制链接到小红书 App 查看。"]
+}
+];
+
+const LS_KEY = "family-recipes-user";
+const OV_KEY = "family-recipes-overrides";
+function loadUser(){ try{ return JSON.parse(localStorage.getItem(LS_KEY))||[]; }catch(e){ return []; } }
+function saveUser(list){ localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+function loadOverrides(){ try{ return JSON.parse(localStorage.getItem(OV_KEY))||{}; }catch(e){ return {}; } }
+function saveOverrides(o){ localStorage.setItem(OV_KEY, JSON.stringify(o)); }
+function allRecipes(){
+  const ov = loadOverrides();
+  const builtins = BUILTIN_RECIPES.map(r => ov[r.id] ? {...ov[r.id], id:r.id, edited:true} : r);
+  return [...builtins, ...loadUser()];
+}
+function getRecipe(id){ return allRecipes().find(x=>x.id===id); }
+function today(){ return new Date().toISOString().slice(0,10); }
+
+/* =============== 视图切换 =============== */
+function switchView(v){
+  document.querySelectorAll(".view").forEach(s=>s.classList.remove("active"));
+  document.getElementById("view-"+v).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.view===v));
+  if(v==="library") renderLibrary();
+  if(v==="lottery") renderLotteryCats();
+  if(v==="data"){ renderPending(); renderApiStatus(); document.getElementById("cfg-model").value = loadCfg().model || "gpt-5-mini"; }
+}
+
+/* =============== 菜谱库 =============== */
+let activeCat = "全部";
+function renderCatChips(){
+  const cats = ["全部", ...CATEGORIES];
+  document.getElementById("catChips").innerHTML = cats.map(c=>
+    `<button class="chip ${c===activeCat?'active':''}" onclick="activeCat='${c}';renderCatChips();renderLibrary()">${c}</button>`).join("");
+}
+function renderLibrary(){
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const list = allRecipes().filter(r=>{
+    if(activeCat!=="全部" && r.category!==activeCat) return false;
+    if(!q) return true;
+    const hay = [r.name, r.category, (r.tags||[]).join(" "),
+      (r.ingredients||[]).flatMap(g=>g.items.map(i=>i.name)).join(" ")].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+  const el = document.getElementById("recipeList");
+  if(!list.length){ el.innerHTML = `<div class="empty">暂无菜谱 — 去「➕ 收录菜谱」添加一道吧</div>`; return; }
+  el.innerHTML = list.map(r=>`
+    <div class="card" onclick="openDetail('${r.id}')">
+      <h3>${esc(r.name)} ${r.pending?'<span class="badge pending">待补充</span>':''} ${r.edited?'<span class="badge edited">已修改</span>':''}</h3>
+      <div class="meta">
+        <span class="badge">${esc(r.category)}</span>
+        ${r.serves?`<span>⏱ ${esc(r.serves)}</span>`:""}
+        ${(r.tags||[]).slice(0,4).map(t=>`<span>#${esc(t)}</span>`).join("")}
+      </div>
+    </div>`).join("");
+}
+
+/* =============== 详情 =============== */
+function openDetail(id){
+  const r = getRecipe(id); if(!r) return;
+  const isUser = id.startsWith("user-");
+  const isBuiltin = !isUser;
+  let html = `
+    <div class="detail-head">
+      <button class="close-btn" onclick="closeDetail()">✕</button>
+      <h2>${esc(r.name)}</h2>
+      <div class="meta">
+        <span>📂 ${esc(r.category)}</span>
+        ${r.serves?`<span>⏱ ${esc(r.serves)}</span>`:""}
+        ${(r.tags||[]).map(t=>`<span>#${esc(t)}</span>`).join(" ")}
+      </div>
+    </div>
+    <div class="detail-body">`;
+  if(r.summary) html += `<div class="section-title">核心思路</div><div class="summary-box">${esc(r.summary)}</div>`;
+  if(r.source && (r.source.url || r.source.note)){
+    html += `<div class="section-title">来源</div>`;
+    if(r.source.url) html += `<a class="src-link" href="${esc(r.source.url)}" target="_blank" rel="noopener">🔗 ${esc(r.source.url)}</a><br>`;
+    if(r.source.note) html += `<span style="font-size:.82rem;color:var(--muted)">${esc(r.source.note)}</span>`;
+    if(r.archivedAt) html += `<span style="font-size:.78rem;color:var(--muted)">　📥 存档于 ${esc(r.archivedAt)}</span>`;
+  }
+  if((r.ingredients||[]).length){
+    html += `<div class="section-title">食材</div>`;
+    r.ingredients.forEach(g=>{
+      if(r.ingredients.length>1 || (g.group && g.group!=="食材"))
+        html += `<p style="font-size:.85rem;font-weight:700;color:var(--blue-600);margin:10px 0 4px">▸ ${esc(g.group)}</p>`;
+      html += `<table class="ing"><tr><th style="width:42%">食材</th><th style="width:28%">用量</th><th>备注</th></tr>`;
+      g.items.forEach(i=>{
+        const opt = /可选/.test(i.note||"") ? `<span class="opt-tag">可选</span>` : "";
+        html += `<tr><td>${esc(i.name)}${opt}</td><td>${esc(i.amount||"")}</td><td style="color:var(--muted)">${esc(i.note||"")}</td></tr>`;
+      });
+      html += `</table>`;
+    });
+  }
+  if((r.steps||[]).length){
+    html += `<div class="section-title">做法步骤</div><ol class="steps">`;
+    r.steps.forEach(s=> html += `<li>${esc(s)}</li>`);
+    html += `</ol>`;
+  }
+  if((r.tips||[]).length){
+    html += `<div class="section-title">小贴士</div><ul class="tips">`;
+    r.tips.forEach(t=> html += `<li>${esc(t)}</li>`);
+    html += `</ul>`;
+  }
+  html += `<div class="detail-actions">
+    <button class="edit-btn" onclick="startEdit('${r.id}')">✏️ 编辑菜谱</button>
+    ${isBuiltin && r.edited ? `<button class="restore-btn" onclick="restoreBuiltin('${r.id}')">↩️ 恢复原版</button>`:""}
+    ${isUser ? `<button class="del-btn" onclick="deleteRecipe('${r.id}')">🗑 删除</button>`:""}
+  </div></div>`;
+  document.getElementById("detailCard").innerHTML = html;
+  document.getElementById("overlay").classList.add("open");
+}
+function closeDetail(){ document.getElementById("overlay").classList.remove("open"); }
+function deleteRecipe(id){
+  if(!confirm("确定删除这道菜谱吗？")) return;
+  saveUser(loadUser().filter(r=>r.id!==id));
+  closeDetail(); renderLibrary(); toast("已删除");
+}
+function restoreBuiltin(id){
+  if(!confirm("撤销你的修改，恢复文件里的原版？")) return;
+  const ov = loadOverrides(); delete ov[id]; saveOverrides(ov);
+  closeDetail(); renderLibrary(); toast("已恢复原版");
+}
+
+/* =============== 编辑 =============== */
+let editingId = null;
+function startEdit(id){
+  const r = getRecipe(id); if(!r) return;
+  closeDetail();
+  editingId = id;
+  switchView("add");
+  document.getElementById("formTitle").textContent = "✏️ 编辑菜谱";
+  const banner = document.getElementById("editBanner");
+  banner.style.display = "block";
+  banner.innerHTML = `正在编辑：<b>${esc(r.name)}</b>${id.startsWith("builtin")?"（内置菜谱，修改只保存在本机浏览器，可随时恢复原版）":""}`;
+  document.getElementById("cancelEditBtn").style.display = "inline-block";
+  document.getElementById("saveBtn").textContent = "保存修改";
+  /* 填充 */
+  document.getElementById("f-name").value = r.name||"";
+  document.getElementById("f-cat").value = CATEGORIES.includes(r.category)?r.category:"其他";
+  document.getElementById("f-tags").value = (r.tags||[]).join(", ");
+  document.getElementById("f-serves").value = r.serves||"";
+  document.getElementById("f-src").value = (r.source&&r.source.url)||"";
+  document.getElementById("f-summary").value = r.summary||"";
+  document.getElementById("f-tips").value = (r.tips||[]).join("\n");
+  document.getElementById("ingRows").innerHTML = "";
+  (r.ingredients||[]).forEach(g=> g.items.forEach(i=> addIngRow(g.group==="食材"?"":g.group, i.name, i.amount, i.note)));
+  if(!document.getElementById("ingRows").children.length) addIngRow();
+  document.getElementById("stepRows").innerHTML = "";
+  (r.steps||[]).forEach(s=>addStepRow(s));
+  if(!document.getElementById("stepRows").children.length) addStepRow();
+  renumberSteps();
+  document.getElementById("addForm").scrollIntoView({behavior:"smooth"});
+}
+function resetForm(){
+  editingId = null;
+  document.getElementById("addForm").reset();
+  document.getElementById("formTitle").textContent = "✍️ 菜谱模板";
+  document.getElementById("editBanner").style.display = "none";
+  document.getElementById("cancelEditBtn").style.display = "none";
+  document.getElementById("saveBtn").textContent = "保存菜谱";
+  document.getElementById("ingRows").innerHTML = ""; addIngRow(); addIngRow();
+  document.getElementById("stepRows").innerHTML = ""; addStepRow(); addStepRow();
+  renumberSteps();
+}
+
+/* 动态行 */
+function addIngRow(group="", name="", amount="", note=""){
+  const div = document.createElement("div");
+  div.className = "ing-row";
+  div.innerHTML = `
+    <input class="ig-group" placeholder="分组(可空)" value="${escAttr(group)}">
+    <input class="ig-name" placeholder="名称" value="${escAttr(name)}">
+    <input class="ig-amount" placeholder="用量" value="${escAttr(amount)}">
+    <input class="ig-note" placeholder="备注" value="${escAttr(note)}">
+    <button type="button" class="row-del" title="删除" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById("ingRows").appendChild(div);
+}
+function addStepRow(text=""){
+  const div = document.createElement("div");
+  div.className = "step-row";
+  div.innerHTML = `
+    <span class="step-num">·</span>
+    <textarea class="st-text" placeholder="这一步做什么…">${esc(text)}</textarea>
+    <button type="button" class="row-up" title="上移" onclick="moveStepUp(this)">↑</button>
+    <button type="button" class="row-del" title="删除" onclick="this.parentElement.remove();renumberSteps()">✕</button>`;
+  document.getElementById("stepRows").appendChild(div);
+  renumberSteps();
+}
+function moveStepUp(btn){
+  const row = btn.parentElement, prev = row.previousElementSibling;
+  if(prev) row.parentElement.insertBefore(row, prev);
+  renumberSteps();
+}
+function renumberSteps(){
+  document.querySelectorAll("#stepRows .step-num").forEach((el,i)=> el.textContent = i+1);
+}
+
+/* 保存（新增 / 编辑共用） */
+function saveRecipe(e){
+  e.preventDefault();
+  /* 收集食材，按分组归并（保持出现顺序） */
+  const groups = [], groupMap = {};
+  document.querySelectorAll("#ingRows .ing-row").forEach(row=>{
+    const g = row.querySelector(".ig-group").value.trim() || "食材";
+    const name = row.querySelector(".ig-name").value.trim();
+    if(!name) return;
+    if(!groupMap[g]){ groupMap[g] = {group:g, items:[]}; groups.push(groupMap[g]); }
+    groupMap[g].items.push({
+      name,
+      amount: row.querySelector(".ig-amount").value.trim(),
+      note: row.querySelector(".ig-note").value.trim()
+    });
+  });
+  const steps = [...document.querySelectorAll("#stepRows .st-text")].map(t=>t.value.trim()).filter(Boolean);
+  const srcUrl = document.getElementById("f-src").value.trim();
+  const old = editingId ? getRecipe(editingId) : null;
+  const r = {
+    id: editingId || ("user-"+Date.now()),
+    name: document.getElementById("f-name").value.trim(),
+    category: document.getElementById("f-cat").value,
+    tags: document.getElementById("f-tags").value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),
+    serves: document.getElementById("f-serves").value.trim(),
+    source: srcUrl ? {type:"link", url:srcUrl, note:(old&&old.source&&old.source.note)||""}
+                   : (old&&old.source)||{type:"manual"},
+    summary: document.getElementById("f-summary").value.trim(),
+    ingredients: groups,
+    steps,
+    tips: document.getElementById("f-tips").value.trim().split("\n").map(s=>s.trim()).filter(Boolean),
+    pending: !groups.length && !steps.length,
+    archivedAt: (old&&old.archivedAt)||undefined
+  };
+  if(editingId && editingId.startsWith("builtin")){
+    const ov = loadOverrides(); ov[editingId] = r; saveOverrides(ov);
+  }else if(editingId){
+    saveUser(loadUser().map(x=>x.id===editingId?r:x));
+  }else{
+    const list = loadUser(); list.push(r); saveUser(list);
+  }
+  toast(editingId?"✅ 修改已保存":"✅ 已收录「"+r.name+"」");
+  resetForm();
+  switchView("library");
+  return false;
+}
+
+/* =============== 智能解析 =============== */
+function smartParse(){
+  const raw = document.getElementById("rawText").value.trim();
+  if(!raw){ toast("先粘贴菜谱原文"); return; }
+  const lines = raw.split("\n").map(l=>l.trim()).filter(Boolean);
+  let name="", mode="", curGroup="";
+  const ings=[], steps=[], tips=[];
+  const ingHead = /^(食材|材料|用料|配料|准备)[：:]?\s*$/;
+  const stepHead = /^(做法|步骤|制作|烹饪|操作)[：:]?\s*$/;
+  const tipHead = /^(小?贴士|注意|tips?|要点)[：:]?\s*$/i;
+  const numbered = /^(\d+)[\.、\)）]\s*(.+)/;
+  const amountPat = /(适量|少许|若干|[\d一二三四五六七八九十半．.\/–\-~～]+\s*(个|只|克|g|kg|lb|磅|斤|两|勺|tbsp|tsp|cup|杯|瓣|块|根|片|条|颗|把|包|盒|毫升|ml|升|L))/i;
+
+  lines.forEach((line,idx)=>{
+    if(idx===0 && line.length<=25 && !numbered.test(line) && !ingHead.test(line)){ name=line; return; }
+    if(ingHead.test(line)){ mode="ing"; curGroup=""; return; }
+    if(stepHead.test(line)){ mode="step"; return; }
+    if(tipHead.test(line)){ mode="tip"; return; }
+    const m = line.match(numbered);
+    if(m){ mode="step"; steps.push(m[2]); return; }
+    if(mode==="step"){ steps.push(line); return; }
+    if(mode==="tip"){ tips.push(line.replace(/^[-•·]\s*/,"")); return; }
+    /* 食材模式（或未定模式时尝试识别为食材行） */
+    if(mode==="ing" || mode===""){
+      const clean = line.replace(/^[-•·]\s*/,"");
+      /* 小标题式分组行：短且以：结尾或不含数量 */
+      if(mode==="ing" && /[：:]\s*$/.test(clean) && clean.length<=18){ curGroup = clean.replace(/[：:]\s*$/,""); return; }
+      let nm="", amt="", note="";
+      const sep = clean.match(/^(.{1,30}?)\s*[：:｜|]\s*(.+)$/);
+      if(sep){ nm=sep[1].trim(); const rest=sep[2].split(/[｜|]/); amt=(rest[0]||"").trim(); note=(rest[1]||"").trim(); }
+      else{
+        const am = clean.match(amountPat);
+        if(am){ nm = clean.slice(0, am.index).trim().replace(/[，,]$/,""); amt = clean.slice(am.index).trim(); }
+        else if(mode==="ing"){ nm = clean; }
+        else return; /* 未定模式且认不出 → 跳过 */
+      }
+      if(nm){ mode="ing"; ings.push({group:curGroup, name:nm, amount:amt, note}); }
+    }
+  });
+
+  if(!ings.length && !steps.length){ toast("⚠️ 没识别出食材或步骤，建议直接发给 Claude 整理"); return; }
+  /* 填入表单 */
+  resetForm();
+  document.getElementById("f-name").value = name;
+  document.getElementById("ingRows").innerHTML = "";
+  ings.forEach(i=>addIngRow(i.group, i.name, i.amount, i.note));
+  if(!ings.length) addIngRow();
+  document.getElementById("stepRows").innerHTML = "";
+  steps.forEach(s=>addStepRow(s));
+  if(!steps.length) addStepRow();
+  document.getElementById("f-tips").value = tips.join("\n");
+  renumberSteps();
+  document.getElementById("rawText").value = "";
+  toast(`🪄 已解析：${ings.length} 条食材、${steps.length} 个步骤，请核对调整`);
+  document.getElementById("addForm").scrollIntoView({behavior:"smooth"});
+}
+
+/* =============== 链接存档 =============== */
+function archiveLink(){
+  const url = document.getElementById("lk-url").value.trim();
+  if(!/^https?:\/\//.test(url)){ toast("请输入以 http 开头的链接"); return; }
+  const name = document.getElementById("lk-name").value.trim() || ("待补充链接 "+today());
+  const r = {
+    id:"user-"+Date.now(), name,
+    category: document.getElementById("lk-cat").value,
+    tags:["待补充"], serves:"", pending:true, archivedAt:today(),
+    source:{type:"link", url, note:"链接已存档，待 Claude 抓取整理"},
+    summary:"", ingredients:[], steps:[], tips:[]
+  };
+  const list = loadUser(); list.push(r); saveUser(list);
+  document.getElementById("lk-url").value=""; document.getElementById("lk-name").value="";
+  toast("📥 已存档，见「数据」页待补充清单");
+  renderLibrary();
+}
+function pendingRecipes(){ return allRecipes().filter(r=>r.pending); }
+function renderPending(){
+  const list = pendingRecipes();
+  document.getElementById("pendingCount").textContent = list.length ? list.length+" 项" : "无";
+  document.getElementById("pendingList").innerHTML = list.length ? list.map(r=>`
+    <div style="font-size:.86rem; padding:6px 0; border-bottom:1px solid var(--blue-50)">
+      <b>${esc(r.name)}</b>（${esc(r.category)}）${r.archivedAt?`· 存档于 ${esc(r.archivedAt)}`:""}
+      ${r.source&&r.source.url?`
+        <button class="ghost-btn" style="padding:2px 10px; font-size:.76rem; margin-left:6px" onclick="retryFetch('${r.id}')">🤖 自动抓取</button>
+        <br><a class="src-link" href="${esc(r.source.url)}" target="_blank" rel="noopener" style="margin-top:0">${esc(r.source.url)}</a>`:""}
+    </div>`).join("") : `<div class="empty" style="padding:14px 0">目前没有待补充的菜谱 🎉</div>`;
+}
+function copyPending(){
+  const list = pendingRecipes();
+  if(!list.length){ toast("没有待补充的菜谱"); return; }
+  const text = "请帮我把下面这些菜谱抓取/整理成完整内容，合并进我的家庭菜谱库 HTML：\n\n" +
+    list.map((r,i)=>`${i+1}. ${r.name}（分类：${r.category}）${r.source&&r.source.url ? "\n   链接：" + r.source.url : ""}`).join("\n");
+  navigator.clipboard.writeText(text).then(
+    ()=>toast("📋 已复制，去粘贴给 Claude 吧"),
+    ()=>{ prompt("复制下面内容发给 Claude：", text); }
+  );
+}
+
+/* =============== OpenAI 自动抓取 =============== */
+const CFG_KEY = "family-recipes-config";
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY))||{}; }catch(e){ return {}; } }
+function saveCfg(c){ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
+function saveSettings(){
+  const c = loadCfg();
+  const key = document.getElementById("cfg-key").value.trim();
+  if(key) c.apiKey = key;
+  c.model = document.getElementById("cfg-model").value.trim() || "gpt-5-mini";
+  saveCfg(c);
+  renderApiStatus("已保存设置");
+  toast("⚙️ 设置已保存");
+}
+function clearKey(){
+  const c = loadCfg(); delete c.apiKey; saveCfg(c);
+  document.getElementById("cfg-key").value = "";
+  renderApiStatus("Key 已清除");
+}
+function renderApiStatus(msg){
+  const c = loadCfg();
+  document.getElementById("apiStatus").innerHTML =
+    (c.apiKey ? "🟢 已配置 Key（"+c.apiKey.slice(0,7)+"…"+c.apiKey.slice(-4)+"）· 模型 "+(c.model||"gpt-5-mini") : "⚪ 未配置 Key")
+    + (msg ? "　—　"+esc(msg) : "");
+}
+async function testApi(){
+  const c = loadCfg();
+  if(!c.apiKey){ renderApiStatus("请先填入并保存 API Key"); return; }
+  renderApiStatus("测试中…");
+  try{
+    const resp = await fetch("https://api.openai.com/v1/models", {headers:{Authorization:"Bearer "+c.apiKey}});
+    if(resp.ok) renderApiStatus("✅ 连接成功，Key 有效");
+    else renderApiStatus("❌ 服务器返回 "+resp.status+"（Key 无效或无权限）");
+  }catch(err){
+    renderApiStatus("❌ 浏览器无法直连 OpenAI（网络或 CORS 限制）。这种情况请改用「复制待补充清单」发给 Claude 处理。");
+  }
+}
+
+const EXTRACT_SCHEMA = `{
+  "name": "菜名(字符串)",
+  "category": "肉类|素菜|汤羹|主食|海鲜|甜点|其他 之一",
+  "tags": ["标签"],
+  "serves": "份量/用时，如 2-3人份 · 40分钟，没有就空字符串",
+  "summary": "一两句话概括这道菜的核心思路/风味逻辑",
+  "ingredients": [{"group":"分组名，无分组用'食材'","items":[{"name":"食材名","amount":"用量","note":"备注，可选食材备注里写'可选'"}]}],
+  "steps": ["第一步…","第二步…"],
+  "tips": ["小贴士"]
+}`;
+
+function buildPrompt(url){
+  return `请访问这个链接并提取其中的菜谱：${url}
+把内容整理成严格的 JSON（不要包在代码块里，不要任何其他文字），全部用简体中文，结构如下：
+${EXTRACT_SCHEMA}
+要求：忠实原文的用量和步骤，不要编造；原文没有的字段留空字符串或空数组。
+如果页面打不开、需要登录、或里面没有菜谱，只返回：{"error":"原因"}`;
+}
+
+function extractOutputText(data){
+  /* Responses API */
+  if(Array.isArray(data.output)){
+    const parts = [];
+    data.output.forEach(o=>{ if(o.type==="message" && Array.isArray(o.content))
+      o.content.forEach(p=>{ if(p.type==="output_text" && p.text) parts.push(p.text); }); });
+    if(parts.length) return parts.join("\n");
+  }
+  if(typeof data.output_text==="string") return data.output_text;
+  /* Chat Completions */
+  if(data.choices && data.choices[0] && data.choices[0].message) return data.choices[0].message.content||"";
+  return "";
+}
+function parseRecipeJson(text){
+  let t = text.trim().replace(/^```(json)?\s*/i,"").replace(/```\s*$/,"");
+  const m = t.match(/\{[\s\S]*\}/); if(m) t = m[0];
+  return JSON.parse(t);
+}
+
+async function aiExtractFromUrl(url, onStatus){
+  const c = loadCfg();
+  if(!c.apiKey) throw new Error("NO_KEY");
+  const model = c.model || "gpt-5-mini";
+  /* 途径一：Responses API + web_search 工具（OpenAI 服务器端联网访问） */
+  try{
+    onStatus("🤖 AI 正在联网访问链接…");
+    const resp = await fetch("https://api.openai.com/v1/responses", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Authorization":"Bearer "+c.apiKey },
+      body: JSON.stringify({ model, tools:[{type:"web_search"}], input: buildPrompt(url) })
+    });
+    if(!resp.ok) throw new Error("HTTP "+resp.status);
+    const data = await resp.json();
+    const parsed = parseRecipeJson(extractOutputText(data));
+    if(parsed.error) throw new Error("PAGE: "+parsed.error);
+    return parsed;
+  }catch(err){
+    if(String(err.message).startsWith("PAGE:")) throw err;
+    /* 途径二：Jina Reader 抓正文（浏览器可跨域），再交给模型结构化 */
+    onStatus("第一种方式失败，尝试备用抓取…");
+    const page = await fetch("https://r.jina.ai/"+url).then(r=>{ if(!r.ok) throw new Error("reader "+r.status); return r.text(); });
+    if(!page || page.length<80) throw new Error("PAGE: 页面内容为空或被屏蔽");
+    onStatus("🤖 AI 正在整理内容…");
+    const resp2 = await fetch("https://api.openai.com/v1/chat/completions", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Authorization":"Bearer "+c.apiKey },
+      body: JSON.stringify({ model, messages:[{role:"user",
+        content:`下面是网页正文，请提取菜谱并按要求返回 JSON。\n要求：${buildPrompt(url).split("要求：")[1]}\n\n网页正文：\n${page.slice(0,24000)}`}] })
+    });
+    if(!resp2.ok) throw new Error("HTTP "+resp2.status);
+    const parsed2 = parseRecipeJson(extractOutputText(await resp2.json()));
+    if(parsed2.error) throw new Error("PAGE: "+parsed2.error);
+    return parsed2;
+  }
+}
+
+function applyExtracted(id, url, j){
+  const rec = {
+    id, name: j.name || "未命名菜谱",
+    category: CATEGORIES.includes(j.category) ? j.category : "其他",
+    tags: Array.isArray(j.tags)? j.tags.filter(Boolean) : [],
+    serves: j.serves||"",
+    source: {type:"link", url, note:"AI 自动抓取于 "+today()+"，建议核对原文"},
+    summary: j.summary||"",
+    ingredients: Array.isArray(j.ingredients)? j.ingredients.filter(g=>g&&Array.isArray(g.items)&&g.items.length) : [],
+    steps: Array.isArray(j.steps)? j.steps.filter(Boolean) : [],
+    tips: Array.isArray(j.tips)? j.tips.filter(Boolean) : [],
+    archivedAt: today(), pending:false
+  };
+  rec.pending = !rec.ingredients.length && !rec.steps.length;
+  if(id.startsWith("builtin")){ const ov=loadOverrides(); ov[id]=rec; saveOverrides(ov); }
+  else{
+    const list = loadUser();
+    const i = list.findIndex(x=>x.id===id);
+    if(i>=0) list[i]=rec; else list.push(rec);
+    saveUser(list);
+  }
+  return rec;
+}
+
+function setFetchStatus(msg){
+  const el = document.getElementById("fetchStatus");
+  if(!msg){ el.style.display="none"; return; }
+  el.style.display="block"; el.textContent = msg;
+}
+
+async function archiveAndFetch(){
+  const url = document.getElementById("lk-url").value.trim();
+  if(!/^https?:\/\//.test(url)){ toast("请输入以 http 开头的链接"); return; }
+  const c = loadCfg();
+  if(!c.apiKey){ toast("先去「💾 数据」页配置 OpenAI API Key"); switchView("data"); return; }
+  /* 先存档 */
+  const name = document.getElementById("lk-name").value.trim() || ("待补充链接 "+today());
+  const cat = document.getElementById("lk-cat").value;
+  const id = "user-"+Date.now();
+  const list = loadUser();
+  list.push({ id, name, category:cat, tags:["待补充"], serves:"", pending:true, archivedAt:today(),
+    source:{type:"link", url, note:"链接已存档"}, summary:"", ingredients:[], steps:[], tips:[] });
+  saveUser(list);
+  document.getElementById("lk-url").value=""; document.getElementById("lk-name").value="";
+  renderLibrary();
+  /* 再抓取 */
+  const btn = document.getElementById("autoFetchBtn"); btn.disabled = true;
+  try{
+    const j = await aiExtractFromUrl(url, setFetchStatus);
+    const rec = applyExtracted(id, url, j);
+    setFetchStatus("");
+    renderLibrary();
+    toast("🎉 已自动收录「"+rec.name+"」");
+    openDetail(id);
+  }catch(err){ handleFetchError(err); }
+  btn.disabled = false;
+}
+
+async function retryFetch(id){
+  const r = getRecipe(id);
+  if(!r || !r.source || !r.source.url){ toast("这条没有链接"); return; }
+  const c = loadCfg();
+  if(!c.apiKey){ toast("先在上方配置 OpenAI API Key"); return; }
+  toast("🤖 抓取中…");
+  try{
+    const j = await aiExtractFromUrl(r.source.url, m=>toast(m));
+    const rec = applyExtracted(id, r.source.url, j);
+    renderPending(); renderLibrary();
+    toast("🎉 已自动收录「"+rec.name+"」");
+    openDetail(id);
+  }catch(err){ handleFetchError(err); }
+}
+
+function handleFetchError(err){
+  setFetchStatus("");
+  const m = String(err.message||err);
+  if(m==="NO_KEY") toast("先配置 OpenAI API Key");
+  else if(m.startsWith("PAGE:")) toast("😕 抓不到内容："+m.slice(5)+"。链接保持待补充，把截图/原文发给 Claude 整理吧");
+  else if(/Failed to fetch|NetworkError|TypeError/.test(m)) toast("❌ 浏览器无法直连 API（网络/CORS 限制），请把待补充清单发给 Claude 处理");
+  else toast("❌ 抓取失败："+m.slice(0,60)+"。条目已存档为待补充");
+}
+
+/* =============== 抽签 =============== */
+let mode = "single", lotteryCat = "全部";
+function setMode(m){
+  mode = m;
+  document.getElementById("modeSingle").classList.toggle("active", m==="single");
+  document.getElementById("modeMeal").classList.toggle("active", m==="meal");
+  document.getElementById("singlePanel").style.display = m==="single"?"block":"none";
+  document.getElementById("mealPanel").style.display = m==="meal"?"block":"none";
+  document.getElementById("slotArea").innerHTML = "";
+}
+function renderLotteryCats(){
+  const cats = ["全部", ...CATEGORIES];
+  document.getElementById("lotteryCats").innerHTML = cats.map(c=>
+    `<button class="chip ${c===lotteryCat?'active':''}" onclick="lotteryCat='${c}';renderLotteryCats()">${c}</button>`).join("");
+  if(!document.querySelectorAll("#comboRow input").length){
+    const combos = {"肉类":1,"素菜":1,"汤羹":1};
+    document.getElementById("comboRow").innerHTML = CATEGORIES.map(c=>
+      `<label>${c} <input type="number" min="0" max="5" value="${combos[c]||0}" data-cat="${c}"></label>`).join("");
+  }
+}
+function pickRandom(pool, n){
+  const copy=[...pool], out=[];
+  while(copy.length && out.length<n){ out.push(copy.splice(Math.floor(Math.random()*copy.length),1)[0]); }
+  return out;
+}
+function draw(){
+  const slotArea = document.getElementById("slotArea");
+  const recipes = allRecipes();
+  let targets = [];
+  if(mode==="single"){
+    const pool = lotteryCat==="全部" ? recipes : recipes.filter(r=>r.category===lotteryCat);
+    if(!pool.length){ slotArea.innerHTML = `<div class="empty">「${lotteryCat}」分类还没有菜谱 🥲</div>`; return; }
+    targets = [{label:lotteryCat==="全部"?"":lotteryCat, recipe:pickRandom(pool,1)[0]}];
+  }else{
+    document.querySelectorAll("#comboRow input").forEach(inp=>{
+      const n = parseInt(inp.value)||0; if(!n) return;
+      const cat = inp.dataset.cat;
+      const pool = recipes.filter(r=>r.category===cat);
+      const picked = pickRandom(pool, n);
+      picked.forEach(p=>targets.push({label:cat, recipe:p}));
+      for(let i=picked.length;i<n;i++) targets.push({label:cat, recipe:null});
+    });
+    if(!targets.length){ slotArea.innerHTML = `<div class="empty">先设定每类抽几道菜</div>`; return; }
+  }
+  slotArea.innerHTML = targets.map((t,i)=>
+    `<div class="slot-item rolling" id="slot-${i}">🎲 抽签中…${t.label?`<small>${t.label}</small>`:""}</div>`).join("");
+  const names = recipes.map(r=>r.name);
+  targets.forEach((t,i)=>{
+    const el = document.getElementById("slot-"+i);
+    let ticks = 0, max = 12 + i*6;
+    const timer = setInterval(()=>{
+      ticks++;
+      el.textContent = names[Math.floor(Math.random()*names.length)] || "…";
+      if(ticks>=max){
+        clearInterval(timer);
+        el.classList.remove("rolling");
+        if(t.recipe){
+          el.innerHTML = `🎉 ${esc(t.recipe.name)}${t.label?`<small>${t.label} · 点击查看做法</small>`:"<small>点击查看做法</small>"}`;
+          el.onclick = ()=>openDetail(t.recipe.id);
+        }else{
+          el.innerHTML = `😅 ${t.label} 菜谱不够抽<small>去添加更多菜谱吧</small>`;
+        }
+      }
+    }, 70);
+  });
+}
+
+/* =============== 导入导出 =============== */
+function exportData(){
+  const blob = new Blob([JSON.stringify(allRecipes(), null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "family-recipes-"+today()+".json";
+  a.click();
+  toast("已导出全部菜谱");
+}
+function importData(e){
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(!Array.isArray(data)) throw 0;
+      const user = loadUser();
+      const existing = new Set(allRecipes().map(r=>r.id));
+      let added = 0;
+      data.forEach(r=>{
+        if(!r.name) return;
+        if(existing.has(r.id)) return;
+        if(!r.id || !String(r.id).startsWith("user-")) r.id = "user-"+Date.now()+"-"+(added);
+        user.push(r); added++;
+      });
+      saveUser(user); renderLibrary();
+      toast(`导入完成，新增 ${added} 道菜谱`);
+    }catch(err){ toast("⚠️ 文件格式不对，需为本工具导出的 JSON"); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+}
+
+/* =============== 工具 =============== */
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escAttr(s){ return esc(s); }
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2400);
+}
+
+/* =============== 启动 =============== */
+(function init(){
+  document.getElementById("f-cat").innerHTML = CATEGORIES.map(c=>`<option>${c}</option>`).join("");
+  document.getElementById("lk-cat").innerHTML = CATEGORIES.map(c=>`<option>${c}</option>`).join("");
+  renderCatChips(); renderLibrary(); renderLotteryCats(); resetForm();
+})();
+</script>
+</body>
+</html>
